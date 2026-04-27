@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SignEase AI Pro</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.7.4/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+
+<style>
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:'Segoe UI',sans-serif;
+}
+
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(circle at top left,#1e3a8a,transparent 35%),
+    radial-gradient(circle at bottom right,#6d28d9,transparent 35%),
+    linear-gradient(135deg,#020617,#0f172a,#111827);
+  color:white;
+  padding:30px;
+}
+
+.container{
+  max-width:1350px;
+  margin:auto;
+}
+
+.header{
+  text-align:center;
+  margin-bottom:30px;
+}
+
+.header h1{
+  font-size:54px;
+  font-weight:900;
+  background:linear-gradient(90deg,#38bdf8,#a78bfa,#f472b6);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+
+.header p{
+  color:#cbd5e1;
+  font-size:18px;
+  margin-top:10px;
+}
+
+.main{
+  display:grid;
+  grid-template-columns:1.1fr 0.9fr;
+  gap:25px;
+}
+
+.card{
+  background:rgba(255,255,255,0.08);
+  border:1px solid rgba(255,255,255,0.18);
+  border-radius:28px;
+  padding:25px;
+  box-shadow:0 25px 60px rgba(0,0,0,0.45);
+  backdrop-filter:blur(18px);
+}
+
+.webcam-box{
+  height:430px;
+  border-radius:24px;
+  border:2px dashed rgba(125,211,252,0.5);
+  background:rgba(0,0,0,0.25);
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  text-align:center;
+  color:#94a3b8;
+}
+
+.webcam-box canvas{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+.guide-overlay{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  display:none;
+  align-items:center;
+  justify-content:center;
+}
+
+.hand-frame{
+  width:260px;
+  height:260px;
+  border:3px solid #38bdf8;
+  border-radius:50%;
+  box-shadow:0 0 35px rgba(56,189,248,0.9);
+  animation:pulse 1.4s infinite;
+}
+
+@keyframes pulse{
+  0%{transform:scale(1);opacity:.7}
+  50%{transform:scale(1.08);opacity:1}
+  100%{transform:scale(1);opacity:.7}
+}
+
+.detect-card{
+  text-align:center;
+  padding:25px;
+  border-radius:24px;
+  background:rgba(0,0,0,0.25);
+}
+
+#detectedLetter{
+  font-size:95px;
+  font-weight:900;
+  color:#7dd3fc;
+  text-shadow:0 0 35px rgba(125,211,252,.9);
+}
+
+#confidence{
+  color:#dbeafe;
+  font-size:18px;
+}
+
+textarea{
+  width:100%;
+  height:160px;
+  margin-top:15px;
+  border:none;
+  outline:none;
+  border-radius:22px;
+  padding:20px;
+  font-size:24px;
+  font-weight:800;
+  resize:none;
+  color:#111827;
+  background:linear-gradient(135deg,#eff6ff,#fdf4ff);
+}
+
+.buttons{
+  display:flex;
+  flex-wrap:wrap;
+  gap:12px;
+  margin-top:18px;
+}
+
+button{
+  border:none;
+  padding:13px 18px;
+  border-radius:14px;
+  color:white;
+  font-weight:800;
+  cursor:pointer;
+  background:linear-gradient(135deg,#2563eb,#9333ea);
+  transition:.25s;
+}
+
+button:hover{
+  transform:translateY(-3px);
+  box-shadow:0 10px 25px rgba(147,51,234,.45);
+}
+
+.green{background:linear-gradient(135deg,#10b981,#06b6d4);}
+.red{background:linear-gradient(135deg,#ef4444,#f97316);}
+.gray{background:linear-gradient(135deg,#475569,#334155);}
+.gold{background:linear-gradient(135deg,#f59e0b,#ef4444);}
+
+.status{
+  margin-top:15px;
+  padding:12px;
+  border-radius:14px;
+  background:rgba(255,255,255,.09);
+  color:#bfdbfe;
+}
+
+.predictions,.suggestions{
+  margin-top:20px;
+}
+
+.pred-item,.suggestion-chip{
+  background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:12px;
+  padding:10px 12px;
+  margin-top:8px;
+  display:flex;
+  justify-content:space-between;
+}
+
+.suggestion-wrap{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-top:10px;
+}
+
+.suggestion-chip{
+  cursor:pointer;
+  display:inline-block;
+}
+
+.suggestion-chip:hover{
+  background:rgba(56,189,248,.25);
+}
+
+.settings{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  margin-top:15px;
+}
+
+.setting-box{
+  background:rgba(255,255,255,.08);
+  border-radius:16px;
+  padding:14px;
+}
+
+.setting-box label{
+  display:block;
+  color:#cbd5e1;
+  font-size:13px;
+  margin-bottom:8px;
+}
+
+input[type=range]{
+  width:100%;
+}
+
+@media(max-width:900px){
+  .main,.settings{
+    grid-template-columns:1fr;
+  }
+
+  .header h1{
+    font-size:36px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <h1>🤟 SignEase AI Pro</h1>
+    <p>Real-Time ASL Alphabet Translator with Auto Typing, Word Prediction, Hindi Voice & Gesture Guide</p>
+  </div>
+
+  <div class="main">
+
+    <div class="card">
+      <h2>📷 Live AI Webcam Scanner</h2>
+
+      <div class="webcam-box" id="webcam-container">
+        <div>
+          📸<br><br>
+          Webcam preview will appear here<br>
+          <small>Click Start Webcam and allow camera access</small>
+        </div>
+
+        <div class="guide-overlay" id="guideOverlay">
+          <div class="hand-frame"></div>
+        </div>
+      </div>
+
+      <div class="buttons">
+        <button onclick="init()">Start Webcam</button>
+        <button onclick="toggleAuto()" id="autoBtn">Auto Type: OFF</button>
+        <button onclick="toggleGuide()" class="gold" id="guideBtn">Guide: OFF</button>
+        <button onclick="addCurrentLetter()">Add Letter</button>
+        <button class="gray" onclick="addSpace()">Space</button>
+        <button class="gray" onclick="deleteLetter()">Delete</button>
+        <button class="red" onclick="clearMessage()">Clear</button>
+      </div>
+
+      <div class="status" id="status">Status: Camera Off</div>
+
+      <div class="settings">
+        <div class="setting-box">
+          <label>Confidence Threshold: <span id="thresholdValue">90%</span></label>
+          <input type="range" min="70" max="99" value="90" id="thresholdRange" oninput="updateThreshold()">
+        </div>
+
+        <div class="setting-box">
+          <label>Auto Typing Delay: <span id="delayValue">1500 ms</span></label>
+          <input type="range" min="700" max="3000" value="1500" step="100" id="delayRange" oninput="updateDelay()">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+
+      <div class="detect-card">
+        <h2>Detected Sign</h2>
+        <div id="detectedLetter">-</div>
+        <p id="confidence">Confidence: 0%</p>
+      </div>
+
+      <h2 style="margin-top:20px;">Your Message</h2>
+      <textarea id="message" placeholder="Your translated message will appear here..."></textarea>
+
+      <div class="buttons">
+        <button class="green" onclick="speakEnglish()">🔊 English Voice</button>
+        <button class="green" onclick="speakHindi()">🇮🇳 Hindi Voice</button>
+      </div>
+
+      <div class="suggestions">
+        <h2>AI Word Suggestions</h2>
+        <div class="suggestion-wrap" id="suggestions"></div>
+      </div>
+
+      <div class="predictions">
+        <h2>Top Predictions</h2>
+        <div id="label-container"></div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<script>
+const MODEL_PATH = "./model/";
+
+let model;
+let webcam;
+let currentLetter = "";
+
+let lastTypedLetter = "";
+let lastTypedTime = 0;
+let stableCount = 0;
+
+let confidenceThreshold = 90;
+let typingDelay = 1500;
+
+const wordBank = [
+  "HELLO","HELP","HI","YES","NO","THANK","YOU","PLEASE","WATER","FOOD",
+  "DOCTOR","EMERGENCY","PAIN","SAFE","HOME","CALL","NEED","SORRY",
+  "GOOD","MORNING","FRIEND","FAMILY","SCHOOL","COLLEGE"
+];
+
+async function init(){
+  try{
+    document.getElementById("status").innerText = "Status: Loading model...";
+
+    model = await tmImage.load(MODEL_PATH + "model.json", MODEL_PATH + "metadata.json");
+
+    document.getElementById("status").innerText = "Status: Starting webcam...";
+
+    webcam = new tmImage.Webcam(500, 400, false);
+    await webcam.setup();
+    await webcam.play();
+
+    document.getElementById("webcam-container").innerHTML = "";
+    document.getElementById("webcam-container").appendChild(webcam.canvas);
+
+    const overlay = document.createElement("div");
+    overlay.className = "guide-overlay";
+    overlay.id = "guideOverlay";
+    overlay.innerHTML = '<div class="hand-frame"></div>';
+    document.getElementById("webcam-container").appendChild(overlay);
+
+    document.getElementById("status").innerText = "Status: Camera On ✅ | Auto Typing Active";
+
+    window.requestAnimationFrame(loop);
+
+  }catch(error){
+    console.log(error);
+    alert("Camera/model error. Use Chrome + Live Server. Check camera permission.");
+    document.getElementById("status").innerText = "Status: Error ❌";
+  }
+}
+
+async function loop(){
+  if(webcam){
+    webcam.update();
+    await predict();
+    window.requestAnimationFrame(loop);
+  }
+}
+
+async function predict(){
+  const prediction = await model.predict(webcam.canvas);
+  prediction.sort((a,b) => b.probability - a.probability);
+
+  const top = prediction[0];
+  const letter = top.className;
+  const confidence = Math.round(top.probability * 100);
+
+  currentLetter = letter;
+
+  document.getElementById("detectedLetter").innerText = letter;
+  document.getElementById("confidence").innerText = "Confidence: " + confidence + "%";
+
+  showPredictions(prediction);
+
+  if(confidence >= confidenceThreshold){
+    smartType(letter);
+  } else {
+    stableCount = 0;
+  }
+}
+
+function showPredictions(prediction){
+  const box = document.getElementById("label-container");
+  box.innerHTML = "";
+
+  prediction.slice(0,5).forEach(p => {
+    const percent = Math.round(p.probability * 100);
+    const div = document.createElement("div");
+    div.className = "pred-item";
+    div.innerHTML = `<span>${p.className}</span><span>${percent}%</span>`;
+    box.appendChild(div);
+  });
+}
+
+function smartType(letter){
+  const now = Date.now();
+
+  if(letter !== lastTypedLetter){
+    stableCount = 0;
+  }
+
+  stableCount++;
+
+  if(stableCount < 6){
+    return;
+  }
+
+  if(letter === lastTypedLetter && now - lastTypedTime < typingDelay){
+    return;
+  }
+
+  typeLetter(letter);
+
+  lastTypedLetter = letter;
+  lastTypedTime = now;
+  stableCount = 0;
+}
+
+function typeLetter(letter){
+  const msg = document.getElementById("message");
+
+  if(letter === "Space"){
+    msg.value += " ";
+  }
+  else if(letter === "Delete"){
+    msg.value = msg.value.slice(0, -1);
+  }
+  else{
+    msg.value += letter;
+  }
+
+  updateSuggestions();
+}
+
+function addCurrentLetter(){
+  if(currentLetter){
+    typeLetter(currentLetter);
+  }
+}
+
+function addSpace(){
+  document.getElementById("message").value += " ";
+  updateSuggestions();
+}
+
+function deleteLetter(){
+  const msg = document.getElementById("message");
+  msg.value = msg.value.slice(0, -1);
+  updateSuggestions();
+}
+
+function clearMessage(){
+  document.getElementById("message").value = "";
+  lastTypedLetter = "";
+  stableCount = 0;
+  updateSuggestions();
+}
+
+function toggleGuide(){
+  const overlay = document.getElementById("guideOverlay");
+  if(!overlay) return;
+
+  if(overlay.style.display === "flex"){
+    overlay.style.display = "none";
+    document.getElementById("guideBtn").innerText = "Guide: OFF";
+  } else {
+    overlay.style.display = "flex";
+    document.getElementById("guideBtn").innerText = "Guide: ON";
+  }
+}
+
+function updateThreshold(){
+  confidenceThreshold = Number(document.getElementById("thresholdRange").value);
+  document.getElementById("thresholdValue").innerText = confidenceThreshold + "%";
+}
+
+function updateDelay(){
+  typingDelay = Number(document.getElementById("delayRange").value);
+  document.getElementById("delayValue").innerText = typingDelay + " ms";
+}
+
+function updateSuggestions(){
+  const text = document.getElementById("message").value.toUpperCase();
+  const parts = text.split(" ");
+  const currentWord = parts[parts.length - 1];
+
+  const suggestionBox = document.getElementById("suggestions");
+  suggestionBox.innerHTML = "";
+
+  if(currentWord.length === 0) return;
+
+  const matches = wordBank
+    .filter(word => word.startsWith(currentWord))
+    .slice(0,4);
+
+  matches.forEach(word => {
+    const chip = document.createElement("div");
+    chip.className = "suggestion-chip";
+    chip.innerText = word;
+
+    chip.onclick = function(){
+      parts[parts.length - 1] = word;
+      document.getElementById("message").value = parts.join(" ") + " ";
+      updateSuggestions();
+    };
+
+    suggestionBox.appendChild(chip);
+  });
+}
+
+function speakEnglish(){
+  const msg = document.getElementById("message").value.trim();
+
+  if(msg === ""){
+    alert("Message is empty!");
+    return;
+  }
+
+  speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(msg);
+  speech.lang = "en-US";
+  speech.rate = 0.9;
+
+  speechSynthesis.speak(speech);
+}
+
+function speakHindi(){
+  const msg = document.getElementById("message").value.trim();
+
+  if(msg === ""){
+    alert("Message is empty!");
+    return;
+  }
+
+  speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(msg);
+  speech.lang = "hi-IN";
+  speech.rate = 0.85;
+
+  speechSynthesis.speak(speech);
+}
+</script>
+
+</body>
+</html>
